@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Chatbot — Bootstrap Only</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-dark text-light">
+
+<div class="container-fluid vh-100">
+  <div class="row h-100">
+
+    <!-- Sidebar -->
+    <aside class="col-md-3 col-lg-2 bg-secondary d-flex flex-column p-3">
+      <!-- Branding -->
+      <div class="d-flex align-items-center mb-4">
+        <div class="bg-info text-dark fw-bold rounded-circle d-flex align-items-center justify-content-center" style="width:40px; height:40px;">AI</div>
+        <div class="ms-2">
+          <h5 class="mb-0">Chaturbate</h5>
+          <small class="text-light-emphasis">Your local AI demo</small>
+        </div>
+      </div>
+
+      <!-- New Chat -->
+      <button class="btn btn-outline-light w-100 mb-3" id="newChatBtn">+ New Chat</button>
+
+      <!-- Topics -->
+      <div class="d-grid gap-2 mb-4" id="topicButtons">
+        <button class="btn btn-dark text-start" data-topic="Programming">💻 Programming</button>
+        <button class="btn btn-dark text-start" data-topic="Lovelife">❤️ Lovelife</button>
+        <button class="btn btn-dark text-start" data-topic="History">📜 History</button>
+        <button class="btn btn-dark text-start" data-topic="Sports">⚽ Sports</button>
+        <button class="btn btn-dark text-start" data-topic="Human Lifestyle">🌍 Human Lifestyle</button>
+      </div>
+
+      <!-- Conversations -->
+      <div class="flex-grow-1 overflow-auto mb-3" id="conversationsList">
+        <!-- Dynamic chat list -->
+      </div>
+
+      <!-- Footer Buttons -->
+      <div class="d-grid gap-2 mt-auto">
+        <button class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#clearModal">🗑 Clear Data</button>
+        <button class="btn btn-outline-warning" data-bs-toggle="modal" data-bs-target="#logoutModal">🔒 Logout</button>
+      </div>
+    </aside>
+
+    <!-- Main Chat -->
+    <main class="col-md-9 col-lg-10 d-flex flex-column p-0">
+      <!-- Header -->
+      <div class="bg-secondary p-3">
+        <h4 id="chatTitle">Welcome to Chaturbate</h4>
+        <p class="text-light-emphasis mb-0" id="chatSubtitle">
+          Start a new chat, choose a topic, or pick a conversation from the left.
+        </p>
+      </div>
+
+      <!-- Chat Window -->
+      <div class="flex-grow-1 overflow-auto p-3" style="background-color: #0f1724;" id="chatWindow">
+        <!-- Chat messages -->
+      </div>
+
+      <!-- Composer -->
+      <div class="bg-dark p-3">
+        <div class="input-group">
+          <textarea class="form-control bg-secondary text-light" placeholder="Type a message..." id="inputMessage" rows="1"
+            onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();sendMessage()}"></textarea>
+          <button class="btn btn-info text-dark" id="sendBtn">Send</button>
+        </div>
+      </div>
+    </main>
+
+  </div>
+</div>
+
+<!-- Logout Confirmation Modal -->
+<div class="modal fade" id="logoutModal" tabindex="-1" aria-labelledby="logoutModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content bg-dark text-light border-light">
+      <div class="modal-header">
+        <h5 class="modal-title" id="logoutModalLabel">Confirm Logout</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        Are you sure you want to log out?
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-warning" id="confirmLogoutBtn">Yes, Log Out</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Clear Data Confirmation Modal -->
+<div class="modal fade" id="clearModal" tabindex="-1" aria-labelledby="clearModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content bg-dark text-light border-light">
+      <div class="modal-header">
+        <h5 class="modal-title" id="clearModalLabel">Clear All Conversations</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        This will delete all your chat history. Proceed?
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmClearBtn">Yes, Clear</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bootstrap Bundle -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+<!-- App Script -->
+<script>
+  let state = { conversations: [], activeId: null };
+
+  const chatWindow = document.getElementById('chatWindow');
+  const chatTitle = document.getElementById('chatTitle');
+  const chatSubtitle = document.getElementById('chatSubtitle');
+  const conversationsList = document.getElementById('conversationsList');
+  const inputMessage = document.getElementById('inputMessage');
+  const topicButtons = document.getElementById('topicButtons');
+  const newChatBtn = document.getElementById('newChatBtn');
+  const sendBtn = document.getElementById('sendBtn');
+
+  const topicIntros = {
+    "Programming": "💻 Programming is about solving problems with code. Which language are you using?",
+    "Lovelife": "❤️ Love is a beautiful mystery. Tell me more!",
+    "History": "📜 History helps us understand today. Any era you're curious about?",
+    "Sports": "⚽ Sports bring us together. What's your favorite team?",
+    "Human Lifestyle": "🌍 Lifestyle includes health, habits, and happiness. Let's talk!"
+  };
+
+  function load() {
+    const raw = localStorage.getItem('chatApp');
+    state = raw ? JSON.parse(raw) : { conversations: [], activeId: null };
+    renderSidebar();
+    renderConversation();
+  }
+
+  function save() {
+    localStorage.setItem('chatApp', JSON.stringify(state));
+  }
+
+  function createConversation(title = "New Chat", intro = null) {
+    const id = 'c_' + Date.now();
+    const newConv = { id, title, messages: [] };
+    if (intro) {
+      newConv.messages.push({ role: 'bot', text: intro, ts: Date.now() });
+    }
+    state.conversations.unshift(newConv);
+    state.activeId = id;
+    save();
+    renderSidebar();
+    renderConversation();
+  }
+
+  function addMessage(role, text) {
+    const conv = state.conversations.find(c => c.id === state.activeId);
+    if (!conv) return;
+    conv.messages.push({ role, text, ts: Date.now() });
+    save();
+    renderConversation();
+  }
+
+  function renderSidebar() {
+    conversationsList.innerHTML = '';
+    state.conversations.forEach(c => {
+      const btn = document.createElement('button');
+      btn.className = `list-group-item list-group-item-action bg-dark text-light border-light text-start ${c.id === state.activeId ? 'active' : ''}`;
+      btn.textContent = c.title;
+      btn.onclick = () => {
+        state.activeId = c.id;
+        save();
+        renderSidebar();
+        renderConversation();
+      };
+      conversationsList.appendChild(btn);
+    });
+  }
+
+  function renderConversation() {
+    chatWindow.innerHTML = '';
+    const conv = state.conversations.find(c => c.id === state.activeId);
+    if (!conv) {
+      chatTitle.textContent = 'Welcome to Chaturbate';
+      chatSubtitle.textContent = 'Start a new chat, choose a topic, or pick a conversation from the left.';
+      return;
+    }
+
+    chatTitle.textContent = conv.title;
+    chatSubtitle.textContent = '';
+
+    conv.messages.forEach(msg => {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'd-flex flex-column mb-3 ' + (msg.role === 'user' ? 'align-items-end' : 'align-items-start');
+
+      const bubble = document.createElement('div');
+      bubble.className = `p-2 rounded ${msg.role === 'user' ? 'bg-light text-dark' : 'bg-primary text-light'}`;
+      bubble.innerHTML = msg.text + `<div class="small text-muted mt-1">${new Date(msg.ts).toLocaleTimeString()}</div>`;
+
+      wrapper.appendChild(bubble);
+      chatWindow.appendChild(wrapper);
+    });
+
+    chatWindow.scrollTop = chatWindow.scrollHeight;
+  }
+
+  function sendMessage() {
+    const text = inputMessage.value.trim();
+    if (!text) return;
+    inputMessage.value = '';
+    addMessage('user', text);
+
+    // Simulated bot response
+    setTimeout(() => {
+      const response = `🤖 You said: "${text}"`;
+      addMessage('bot', response);
+    }, 600);
+  }
+
+  // Event Listeners
+  sendBtn.onclick = sendMessage;
+
+  inputMessage.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      sendMessage();
+    }
+  });
+
+  newChatBtn.onclick = () => {
+    createConversation("New Chat");
+  };
+
+  topicButtons.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const topic = btn.dataset.topic;
+      if (topic && topicIntros[topic]) {
+        createConversation(topic, topicIntros[topic]);
+      }
+    });
+  });
+
+  document.getElementById('confirmClearBtn').onclick = () => {
+    localStorage.removeItem('chatApp');
+    state = { conversations: [], activeId: null };
+    renderSidebar();
+    renderConversation();
+    const modal = bootstrap.Modal.getInstance(document.getElementById('clearModal'));
+    modal.hide();
+  };
+
+  document.getElementById('confirmLogoutBtn').onclick = () => {
+    alert("🔒 Logged out (demo only)");
+    const modal = bootstrap.Modal.getInstance(document.getElementById('logoutModal'));
+    modal.hide();
+  };
+
+  // Initial load
+  load();
+</script>
+
+</body>
+</html>
